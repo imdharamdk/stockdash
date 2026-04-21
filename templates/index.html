@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Data Intelligence Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #09111d;
+      --bg-panel: rgba(16, 28, 46, 0.88);
+      --bg-soft: rgba(26, 41, 65, 0.76);
+      --border: rgba(116, 147, 189, 0.18);
+      --text: #ecf3ff;
+      --muted: #97a8c3;
+      --green: #2edc8f;
+      --red: #ff6b7c;
+      --blue: #58a6ff;
+      --cyan: #2ad4d9;
+      --amber: #f7c873;
+      --shadow: 0 22px 60px rgba(0, 0, 0, 0.35);
+      --radius: 22px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(42, 212, 217, 0.16), transparent 30%),
+        radial-gradient(circle at top right, rgba(88, 166, 255, 0.18), transparent 26%),
+        linear-gradient(180deg, #07101b 0%, #0a1424 46%, #08111d 100%);
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      width: min(1400px, calc(100vw - 2rem));
+      margin: 0 auto;
+      padding: 1rem 0 2rem;
+    }
+
+    .hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      padding: 1.2rem 1.4rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, rgba(13, 26, 43, 0.94), rgba(17, 32, 54, 0.78));
+      box-shadow: var(--shadow);
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: 0.03em;
+    }
+
+    .hero p {
+      margin: 0.4rem 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .market-pill {
+      padding: 0.75rem 1rem;
+      min-height: 44px;
+      border-radius: 999px;
+      border: 1px solid rgba(42, 212, 217, 0.25);
+      background: rgba(10, 22, 37, 0.92);
+      color: var(--cyan);
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+
+    .top-movers {
+      margin-bottom: 1rem;
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-panel);
+      box-shadow: var(--shadow);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .section-head span {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .movers-strip {
+      display: flex;
+      gap: 0.8rem;
+      overflow-x: auto;
+      padding-bottom: 0.3rem;
+      scrollbar-width: thin;
+    }
+
+    .mover-card {
+      flex: 0 0 220px;
+      padding: 0.95rem;
+      min-height: 92px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      background: var(--bg-soft);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .mover-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(88, 166, 255, 0.28);
+    }
+
+    .mover-card .tag {
+      display: inline-block;
+      margin-bottom: 0.5rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .tag.gainer {
+      background: rgba(46, 220, 143, 0.14);
+      color: var(--green);
+    }
+
+    .tag.loser {
+      background: rgba(255, 107, 124, 0.16);
+      color: var(--red);
+    }
+
+    .mover-symbol {
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .mover-name {
+      margin-top: 0.2rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .mover-metric {
+      margin-top: 0.65rem;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.92rem;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr);
+      gap: 1rem;
+      min-width: 0;
+    }
+
+    .panel {
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-panel);
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar {
+      padding: 1rem;
+    }
+
+    .sidebar-header {
+      margin-bottom: 0.9rem;
+    }
+
+    .sidebar-header h2 {
+      margin: 0;
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .sidebar-header p {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .company-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      min-width: 0;
+    }
+
+    .company-item {
+      width: 100%;
+      min-height: 64px;
+      padding: 0.9rem 1rem;
+      border: 1px solid transparent;
+      border-radius: 18px;
+      background: rgba(9, 18, 33, 0.78);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .company-item:hover,
+    .company-item.active {
+      transform: translateY(-1px);
+      border-color: rgba(88, 166, 255, 0.32);
+      background: rgba(15, 28, 48, 0.92);
+    }
+
+    .company-top,
+    .company-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+    }
+
+    .company-symbol {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .company-name {
+      margin-top: 0.22rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .price {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .change.positive {
+      color: var(--green);
+    }
+
+    .change.negative {
+      color: var(--red);
+    }
+
+    .main-panel {
+      padding: 1rem;
+      min-width: 0;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .selected-company h2 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+
+    .selected-company p {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .timeframe-buttons {
+      display: flex;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .timeframe-buttons button {
+      min-height: 44px;
+      min-width: 64px;
+      padding: 0.7rem 1rem;
+      border: 1px solid rgba(88, 166, 255, 0.14);
+      border-radius: 14px;
+      background: rgba(8, 17, 29, 0.85);
+      color: var(--text);
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .timeframe-buttons button.active,
+    .timeframe-buttons button:hover {
+      border-color: rgba(88, 166, 255, 0.35);
+      background: rgba(20, 39, 65, 0.95);
+      color: var(--blue);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.8rem;
+      margin-bottom: 1rem;
+    }
+
+    .summary-card {
+      padding: 1rem;
+      min-height: 108px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      background: var(--bg-soft);
+    }
+
+    .summary-card .label {
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .summary-card .value {
+      margin-top: 0.8rem;
+      font-size: 1.3rem;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .chart-card {
+      padding: 1rem;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(9, 19, 34, 0.96), rgba(8, 15, 27, 0.92));
+      border: 1px solid rgba(88, 166, 255, 0.12);
+      min-width: 0;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 420px;
+      min-width: 0;
+    }
+
+    .status {
+      margin-top: 0.9rem;
+      min-height: 1.2rem;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .loading {
+      opacity: 0.65;
+      pointer-events: none;
+    }
+
+    @media (max-width: 768px) {
+      html {
+        font-size: 15px;
+      }
+
+      .app-shell {
+        width: min(100vw - 1rem, 1200px);
+        padding-top: 0.5rem;
+      }
+
+      .hero {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .dashboard {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        overflow: hidden;
+      }
+
+      .company-list {
+        flex-direction: row;
+        overflow-x: auto;
+        padding-bottom: 0.25rem;
+      }
+
+      .company-item {
+        flex: 0 0 245px;
+      }
+
+      .summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .chart-wrap {
+        height: 340px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      html {
+        font-size: 14px;
+      }
+
+      .app-shell {
+        width: calc(100vw - 0.75rem);
+      }
+
+      .top-movers,
+      .sidebar,
+      .main-panel {
+        padding: 0.85rem;
+      }
+
+      .summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .summary-card {
+        min-height: 96px;
+      }
+
+      .chart-wrap {
+        height: 280px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <section class="hero">
+      <div>
+        <h1>Stock Data Intelligence Dashboard</h1>
+        <p>Live NSE analysis with OHLCV trends, moving averages, and custom volatility tracking.</p>
+      </div>
+      <div class="market-pill" id="marketStatus">Loading market snapshot...</div>
+    </section>
+
+    <section class="top-movers panel">
+      <div class="section-head">
+        <h2>Top Movers</h2>
+        <span>Latest session performance</span>
+      </div>
+      <div class="movers-strip" id="moversStrip"></div>
+    </section>
+
+    <section class="dashboard">
+      <aside class="panel sidebar">
+        <div class="sidebar-header">
+          <h2>NSE Companies</h2>
+          <p>Select any company to refresh the analytics panel.</p>
+        </div>
+        <div class="company-list" id="companyList"></div>
+      </aside>
+
+      <main class="panel main-panel">
+        <div class="toolbar">
+          <div class="selected-company">
+            <h2 id="selectedName">Loading...</h2>
+            <p id="selectedMeta">Preparing dashboard data</p>
+          </div>
+          <div class="timeframe-buttons">
+            <button class="time-btn" data-days="7">7D</button>
+            <button class="time-btn active" data-days="30">30D</button>
+            <button class="time-btn" data-days="90">90D</button>
+          </div>
+        </div>
+
+        <section class="summary-grid">
+          <div class="summary-card">
+            <div class="label">52W High</div>
+            <div class="value" id="highValue">--</div>
+          </div>
+          <div class="summary-card">
+            <div class="label">52W Low</div>
+            <div class="value" id="lowValue">--</div>
+          </div>
+          <div class="summary-card">
+            <div class="label">Avg Close</div>
+            <div class="value" id="avgCloseValue">--</div>
+          </div>
+          <div class="summary-card">
+            <div class="label">Volatility Score</div>
+            <div class="value" id="volatilityValue">--</div>
+          </div>
+        </section>
+
+        <section class="chart-card">
+          <div class="chart-wrap">
+            <canvas id="priceChart"></canvas>
+          </div>
+          <div class="status" id="statusMessage"></div>
+        </section>
+      </main>
+    </section>
+  </div>
+
+  <script>
+    const state = {
+      companies: [],
+      selectedSymbol: null,
+      selectedName: null,
+      selectedDays: 30,
+      chart: null
+    };
+
+    const companyListEl = document.getElementById("companyList");
+    const moversStripEl = document.getElementById("moversStrip");
+    const statusMessageEl = document.getElementById("statusMessage");
+    const marketStatusEl = document.getElementById("marketStatus");
+    const selectedNameEl = document.getElementById("selectedName");
+    const selectedMetaEl = document.getElementById("selectedMeta");
+
+    function formatCurrency(value) {
+      return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 2
+      }).format(value || 0);
+    }
+
+    function formatNumber(value) {
+      return new Intl.NumberFormat("en-IN", {
+        maximumFractionDigits: 2
+      }).format(value || 0);
+    }
+
+    function returnClass(value) {
+      return value >= 0 ? "positive" : "negative";
+    }
+
+    async function fetchJSON(url) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        let detail = `Request failed with status ${response.status}`;
+        try {
+          const payload = await response.json();
+          detail = payload.detail || detail;
+        } catch (error) {
+          console.error("Failed to parse API error payload", error);
+        }
+        throw new Error(detail);
+      }
+      return response.json();
+    }
+
+    function renderCompanies() {
+      companyListEl.innerHTML = "";
+
+      state.companies.forEach((company) => {
+        const button = document.createElement("button");
+        button.className = `company-item ${company.symbol === state.selectedSymbol ? "active" : ""}`;
+        button.innerHTML = `
+          <div class="company-top">
+            <div>
+              <div class="company-symbol">${company.symbol}</div>
+              <div class="company-name">${company.name}</div>
+            </div>
+            <div class="price">${formatCurrency(company.latest_close)}</div>
+          </div>
+          <div class="company-bottom">
+            <span class="company-name">Latest return</span>
+            <span class="change ${returnClass(company.daily_return)}">${company.daily_return.toFixed(2)}%</span>
+          </div>
+        `;
+        button.addEventListener("click", () => {
+          state.selectedSymbol = company.symbol;
+          state.selectedName = company.name;
+          renderCompanies();
+          loadCompanyDashboard();
+        });
+        companyListEl.appendChild(button);
+      });
+    }
+
+    function renderMovers(data) {
+      const items = [
+        ...data.top_gainers.map((item) => ({ ...item, type: "Gainer" })),
+        ...data.top_losers.map((item) => ({ ...item, type: "Loser" }))
+      ];
+
+      moversStripEl.innerHTML = "";
+      items.forEach((item) => {
+        const card = document.createElement("div");
+        const isGainer = item.type === "Gainer";
+        card.className = "mover-card";
+        card.innerHTML = `
+          <div class="tag ${isGainer ? "gainer" : "loser"}">${item.type}</div>
+          <div class="mover-symbol">${item.symbol}</div>
+          <div class="mover-name">${item.name}</div>
+          <div class="mover-metric">
+            <span>${formatCurrency(item.latest_close)}</span>
+            <span class="${returnClass(item.daily_return)}">${item.daily_return.toFixed(2)}%</span>
+          </div>
+        `;
+        moversStripEl.appendChild(card);
+      });
+    }
+
+    function updateSummary(summary) {
+      document.getElementById("highValue").textContent = formatCurrency(summary["52w_high"]);
+      document.getElementById("lowValue").textContent = formatCurrency(summary["52w_low"]);
+      document.getElementById("avgCloseValue").textContent = formatCurrency(summary.avg_close);
+      document.getElementById("volatilityValue").textContent = formatNumber(summary.current_volatility_score);
+    }
+
+    function buildChart(series) {
+      const labels = series.map((row) => row.date);
+      const closeData = series.map((row) => row.close);
+      const ma7Data = series.map((row) => row.ma_7);
+      const ma30Data = series.map((row) => row.ma_30);
+
+      const config = {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Close",
+              data: closeData,
+              borderColor: "#58a6ff",
+              backgroundColor: "rgba(88, 166, 255, 0.16)",
+              borderWidth: 2,
+              pointRadius: 0,
+              tension: 0.28,
+              fill: true
+            },
+            {
+              label: "MA-7",
+              data: ma7Data,
+              borderColor: "#2edc8f",
+              borderWidth: 2,
+              pointRadius: 0,
+              tension: 0.24
+            },
+            {
+              label: "MA-30",
+              data: ma30Data,
+              borderColor: "#f7c873",
+              borderWidth: 2,
+              pointRadius: 0,
+              tension: 0.24
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: "index",
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              labels: {
+                color: "#ecf3ff"
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label(context) {
+                  return `${context.dataset.label}: ${formatCurrency(context.parsed.y)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: {
+                color: "#97a8c3",
+                maxRotation: 0,
+                autoSkip: true
+              },
+              grid: {
+                color: "rgba(255, 255, 255, 0.05)"
+              }
+            },
+            y: {
+              ticks: {
+                color: "#97a8c3",
+                callback(value) {
+                  return formatCurrency(value);
+                }
+              },
+              grid: {
+                color: "rgba(255, 255, 255, 0.05)"
+              }
+            }
+          }
+        }
+      };
+
+      if (state.chart) {
+        state.chart.destroy();
+      }
+
+      const ctx = document.getElementById("priceChart").getContext("2d");
+      state.chart = new Chart(ctx, config);
+    }
+
+    function setLoading(isLoading, message = "") {
+      document.body.classList.toggle("loading", isLoading);
+      statusMessageEl.textContent = message;
+    }
+
+    async function loadCompanyDashboard() {
+      if (!state.selectedSymbol) return;
+
+      try {
+        setLoading(true, `Loading ${state.selectedSymbol} for ${state.selectedDays} days...`);
+        selectedNameEl.textContent = state.selectedName || state.selectedSymbol;
+        selectedMetaEl.textContent = `${state.selectedSymbol} • ${state.selectedDays} day view`;
+
+        const [seriesResponse, summaryResponse] = await Promise.all([
+          fetchJSON(`/data/${encodeURIComponent(state.selectedSymbol)}?days=${state.selectedDays}`),
+          fetchJSON(`/summary/${encodeURIComponent(state.selectedSymbol)}`)
+        ]);
+
+        selectedNameEl.textContent = summaryResponse.name;
+        selectedMetaEl.textContent = `${summaryResponse.symbol} • Best ${summaryResponse.best_day_return.toFixed(2)}% • Worst ${summaryResponse.worst_day_return.toFixed(2)}%`;
+        updateSummary(summaryResponse);
+        buildChart(seriesResponse.data);
+        setLoading(false, `Loaded ${seriesResponse.data.length} trading sessions.`);
+      } catch (error) {
+        console.error(error);
+        setLoading(false, error.message || "Failed to load dashboard data.");
+      }
+    }
+
+    function bindTimeframeButtons() {
+      document.querySelectorAll(".time-btn").forEach((button) => {
+        button.addEventListener("click", () => {
+          const days = Number(button.dataset.days);
+          if (days === state.selectedDays) return;
+          state.selectedDays = days;
+          document.querySelectorAll(".time-btn").forEach((item) => item.classList.remove("active"));
+          button.classList.add("active");
+          loadCompanyDashboard();
+        });
+      });
+    }
+
+    async function initializeDashboard() {
+      try {
+        setLoading(true, "Loading companies and movers...");
+        bindTimeframeButtons();
+
+        const [companies, movers] = await Promise.all([
+          fetchJSON("/companies"),
+          fetchJSON("/top-movers")
+        ]);
+
+        state.companies = companies;
+        state.selectedSymbol = companies[0].symbol;
+        state.selectedName = companies[0].name;
+
+        renderCompanies();
+        renderMovers(movers);
+
+        const advancing = companies.filter((company) => company.daily_return >= 0).length;
+        marketStatusEl.textContent = `${advancing}/${companies.length} stocks positive today`;
+
+        await loadCompanyDashboard();
+      } catch (error) {
+        console.error(error);
+        marketStatusEl.textContent = "Market snapshot unavailable";
+        setLoading(false, error.message || "Failed to initialize dashboard.");
+      }
+    }
+
+    initializeDashboard();
+  </script>
+</body>
+</html>
